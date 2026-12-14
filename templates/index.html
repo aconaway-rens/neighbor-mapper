@@ -10,19 +10,19 @@
             padding: 0;
             box-sizing: border-box;
         }
-        
+
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
             padding: 20px;
         }
-        
+
         .container {
             max-width: 1200px;
             margin: 0 auto;
         }
-        
+
         .header {
             background: white;
             border-radius: 10px;
@@ -30,17 +30,17 @@
             margin-bottom: 20px;
             box-shadow: 0 10px 30px rgba(0,0,0,0.2);
         }
-        
+
         h1 {
             color: #333;
             margin-bottom: 10px;
         }
-        
+
         .subtitle {
             color: #666;
             font-size: 14px;
         }
-        
+
         .card {
             background: white;
             border-radius: 10px;
@@ -48,18 +48,18 @@
             margin-bottom: 20px;
             box-shadow: 0 10px 30px rgba(0,0,0,0.2);
         }
-        
+
         .form-group {
             margin-bottom: 20px;
         }
-        
+
         label {
             display: block;
             font-weight: 600;
             margin-bottom: 8px;
             color: #333;
         }
-        
+
         input, select {
             width: 100%;
             padding: 12px;
@@ -68,18 +68,18 @@
             font-size: 14px;
             transition: border-color 0.3s;
         }
-        
+
         input:focus, select:focus {
             outline: none;
             border-color: #667eea;
         }
-        
+
         .form-row {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 20px;
         }
-        
+
         .btn {
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             color: white;
@@ -92,35 +92,35 @@
             transition: transform 0.2s, box-shadow 0.2s;
             width: 100%;
         }
-        
+
         .btn:hover {
             transform: translateY(-2px);
             box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
         }
-        
+
         .btn:active {
             transform: translateY(0);
         }
-        
+
         .alert {
             padding: 15px 20px;
             border-radius: 6px;
             margin-bottom: 20px;
             font-weight: 500;
         }
-        
+
         .alert-error {
             background: #fee;
             border-left: 4px solid #c33;
             color: #c33;
         }
-        
+
         .alert-success {
             background: #efe;
             border-left: 4px solid #3c3;
             color: #3c3;
         }
-        
+
         .topology-output {
             background: #1e1e1e;
             color: #d4d4d4;
@@ -132,7 +132,7 @@
             overflow-x: auto;
             white-space: pre;
         }
-        
+
         .summary {
             background: #f8f9fa;
             padding: 20px;
@@ -142,23 +142,23 @@
             grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
             gap: 20px;
         }
-        
+
         .summary-item {
             text-align: center;
         }
-        
+
         .summary-value {
             font-size: 32px;
             font-weight: bold;
             color: #667eea;
         }
-        
+
         .summary-label {
             color: #666;
             font-size: 14px;
             margin-top: 5px;
         }
-        
+
         .info-box {
             background: #e3f2fd;
             border-left: 4px solid #2196f3;
@@ -166,22 +166,22 @@
             border-radius: 6px;
             margin-top: 20px;
         }
-        
+
         .info-box h3 {
             color: #1976d2;
             margin-bottom: 10px;
             font-size: 16px;
         }
-        
+
         .info-box ul {
             margin-left: 20px;
             color: #555;
         }
-        
+
         .info-box li {
             margin-bottom: 5px;
         }
-        
+
         @media (max-width: 768px) {
             .form-row {
                 grid-template-columns: 1fr;
@@ -196,19 +196,40 @@
             <p class="subtitle">Discover network topology using CDP and LLDP</p>
             <p style="margin-top: 10px; font-size: 14px; color: #888;">v{{ version }}</p>
         </div>
-        
+
         {% if error %}
         <div class="alert alert-error">
             ❌ {{ error }}
         </div>
         {% endif %}
-        
+
         {% if success %}
         <div class="alert alert-success">
+            {% if loaded %}
+            ✅ Topology loaded successfully!
+            {% else %}
             ✅ Discovery completed successfully!
+            {% endif %}
         </div>
         {% endif %}
-        
+
+        <!-- Load Saved Topology (prominent, above discovery form) -->
+        <div class="card">
+            <h2 style="margin-bottom: 20px; color: #333;">Load Saved Topology</h2>
+            <p style="color: #666; font-size: 14px; margin-bottom: 15px;">
+                Load a previously saved topology file to view the network diagram and export reports without re-running discovery.
+            </p>
+            <form method="POST" action="/load" enctype="multipart/form-data" style="display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap;">
+                <div style="flex: 1; min-width: 250px;">
+                    <label for="topology_file">Topology Save File (.json)</label>
+                    <input type="file" id="topology_file" name="topology_file" accept=".json" style="padding: 10px;">
+                </div>
+                <button type="submit" style="background: linear-gradient(135deg, #6f42c1 0%, #8b5cf6 100%); color: white; padding: 12px 24px; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s; white-space: nowrap;">
+                    Load Topology
+                </button>
+            </form>
+        </div>
+
         <div class="card">
             <h2 style="margin-bottom: 20px; color: #333;">Discovery Configuration</h2>
             <form method="POST" action="/discover">
@@ -216,7 +237,7 @@
                     <label for="seed_ip">Seed Device IP Address *</label>
                     <input type="text" id="seed_ip" name="seed_ip" placeholder="192.168.1.1" required>
                 </div>
-                
+
                 <div class="form-group">
                     <label for="device_type">Device Type *</label>
                     <select id="device_type" name="device_type" required>
@@ -226,19 +247,19 @@
                         {% endfor %}
                     </select>
                 </div>
-                
+
                 <div class="form-row">
                     <div class="form-group">
                         <label for="username">SSH Username *</label>
                         <input type="text" id="username" name="username" placeholder="admin" required>
                     </div>
-                    
+
                     <div class="form-group">
                         <label for="password">SSH Password *</label>
                         <input type="password" id="password" name="password" placeholder="••••••••" required>
                     </div>
                 </div>
-                
+
                 <div class="form-group">
                     <label for="max_depth">Maximum Discovery Depth</label>
                     <select id="max_depth" name="max_depth">
@@ -249,80 +270,85 @@
                         <option value="5">5 hops</option>
                     </select>
                 </div>
-                
-                <div class="form-group">
-                    <label style="margin-bottom: 10px;">Device Types to Discover</label>
-                    <div style="margin-bottom: 8px;">
-                        <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer; color: #555;">
-                            <input type="checkbox" id="select_all_types" style="width: auto; margin-right: 8px;">
-                            <em>Select / deselect all</em>
-                        </label>
-                    </div>
-                    <div id="device_type_checkboxes" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; background: #f8f9fa; padding: 15px; border-radius: 6px;">
-                        <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
-                            <input type="checkbox" name="include_routers" value="true" checked style="width: auto; margin-right: 8px;">
-                            Routers
-                        </label>
-                        <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
-                            <input type="checkbox" name="include_switches" value="true" checked style="width: auto; margin-right: 8px;">
-                            Switches
-                        </label>
-                        <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
-                            <input type="checkbox" name="include_phones" value="true" style="width: auto; margin-right: 8px;">
-                            IP Phones
-                        </label>
-                        <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
-                            <input type="checkbox" name="include_servers" value="true" style="width: auto; margin-right: 8px;">
-                            Servers
-                        </label>
-                        <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
-                            <input type="checkbox" name="include_aps" value="true" style="width: auto; margin-right: 8px;">
-                            Access Points
-                        </label>
-                        <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
-                            <input type="checkbox" name="include_other" value="true" style="width: auto; margin-right: 8px;">
-                            Other Devices
-                        </label>
-                    </div>
-                    <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #e0e0e0;">
-                        <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
-                            <input type="checkbox" name="include_l3" value="true" style="width: auto; margin-right: 8px;">
-                            <strong>L3 Routing Neighbors</strong>&nbsp;(OSPF, EIGRP, BGP, IS-IS)
-                        </label>
-                        <p style="margin-top: 6px; margin-left: 24px; color: #888; font-size: 12px;">
-                            Queries routing protocol tables on each discovered device. Adds L3-only neighbors (e.g. WAN peers) not visible via CDP/LLDP.
-                        </p>
-                    </div>
-                    <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #e0e0e0;">
-                        <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
-                            <input type="checkbox" name="include_arp" value="true" style="width: auto; margin-right: 8px;">
-                            <strong>ARP Neighbors</strong>&nbsp;(end hosts from ARP tables)
-                        </label>
-                        <p style="margin-top: 6px; margin-left: 24px; color: #888; font-size: 12px;">
-                            Collects ARP tables from each discovered device. Hosts are shown as a count badge on each node and in an expandable side panel — not added as graph nodes.
-                        </p>
-                    </div>
-                </div>
-                
+
                 <button type="submit" class="btn">🔍 Start Discovery</button>
             </form>
-            
+
             <div class="info-box">
                 <h3>ℹ️ How it works</h3>
                 <ul>
                     <li>Connects to seed device via SSH</li>
                     <li>Runs "show cdp neighbors detail" and "show lldp neighbors detail"</li>
-                    <li>Extracts neighbor information (hostname, IP, interfaces, platform)</li>
+                    <li>Discovers L3 routing neighbors (OSPF, EIGRP, BGP, IS-IS) and ARP tables</li>
                     <li>Automatically detects device types using YAML patterns</li>
-                    <li>Recursively discovers neighbors (routers and switches only)</li>
-                    <li>Displays topology tree with interface mappings and IPs</li>
+                    <li>Recursively discovers neighbors on infrastructure devices (routers, switches, firewalls)</li>
+                    <li>Use display filters in the results section to control what appears in the visualization</li>
                 </ul>
             </div>
         </div>
-        
+
         {% if summary %}
         <div class="card">
             <h2 style="margin-bottom: 20px; color: #333;">Discovery Summary</h2>
+
+            <!-- Display Filters -->
+            <div style="margin-bottom: 20px; padding: 15px; background: #f0f4ff; border-radius: 6px; border: 1px solid #d0d8f0;">
+                <label style="margin-bottom: 10px; color: #444;">Display Filters</label>
+                <p style="margin-bottom: 10px; color: #888; font-size: 12px;">
+                    All devices are always discovered. These checkboxes control what is shown in the visualization and topology tree.
+                </p>
+                <div style="margin-bottom: 8px;">
+                    <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer; color: #555;">
+                        <input type="checkbox" id="select_all_types" style="width: auto; margin-right: 8px;">
+                        <em>Select / deselect all</em>
+                    </label>
+                </div>
+                <div id="device_type_checkboxes" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; background: #f8f9fa; padding: 15px; border-radius: 6px;">
+                    <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
+                        <input type="checkbox" name="include_routers" value="true" checked style="width: auto; margin-right: 8px;">
+                        Routers
+                    </label>
+                    <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
+                        <input type="checkbox" name="include_switches" value="true" checked style="width: auto; margin-right: 8px;">
+                        Switches
+                    </label>
+                    <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
+                        <input type="checkbox" name="include_phones" value="true" checked style="width: auto; margin-right: 8px;">
+                        IP Phones
+                    </label>
+                    <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
+                        <input type="checkbox" name="include_servers" value="true" checked style="width: auto; margin-right: 8px;">
+                        Servers
+                    </label>
+                    <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
+                        <input type="checkbox" name="include_aps" value="true" checked style="width: auto; margin-right: 8px;">
+                        Access Points
+                    </label>
+                    <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
+                        <input type="checkbox" name="include_other" value="true" checked style="width: auto; margin-right: 8px;">
+                        Other Devices
+                    </label>
+                </div>
+                <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #e0e0e0;">
+                    <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
+                        <input type="checkbox" name="include_l3" value="true" checked style="width: auto; margin-right: 8px;">
+                        <strong>L3 Routing Neighbors</strong>&nbsp;(OSPF, EIGRP, BGP, IS-IS)
+                    </label>
+                    <p style="margin-top: 6px; margin-left: 24px; color: #888; font-size: 12px;">
+                        Show L3 routing neighbors in the visualization. L3-only links appear as dashed orange lines.
+                    </p>
+                </div>
+                <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #e0e0e0;">
+                    <label style="display: flex; align-items: center; font-weight: normal; cursor: pointer;">
+                        <input type="checkbox" name="include_arp" value="true" checked style="width: auto; margin-right: 8px;">
+                        <strong>ARP Neighbors</strong>&nbsp;(end hosts from ARP tables)
+                    </label>
+                    <p style="margin-top: 6px; margin-left: 24px; color: #888; font-size: 12px;">
+                        Show ARP neighbor count badges and side panel details on each node.
+                    </p>
+                </div>
+            </div>
+
             <div class="summary">
                 <div class="summary-item">
                     <div class="summary-value">{{ summary.devices }}</div>
@@ -343,7 +369,7 @@
                 </div>
                 {% endif %}
             </div>
-            
+
             {% if summary.failed %}
             <div style="margin-top: 20px; padding: 15px; background: #fee; border-left: 4px solid #c33; border-radius: 6px;">
                 <h3 style="color: #c33; margin-bottom: 10px; font-size: 16px;">⚠️ Failed to Connect</h3>
@@ -354,7 +380,7 @@
                 </ul>
             </div>
             {% endif %}
-            
+
             {% if visualization %}
             <div style="margin-top: 20px; text-align: center;">
                 <a href="/visualization/{{ visualization }}" target="_blank"
@@ -383,19 +409,200 @@
                        style="display: inline-block; padding: 10px 20px; background: #dc3545; color: white; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px;">
                         ⬇ Download PDF
                     </a>
+                    <a href="/export/topology/{{ export_key }}"
+                       style="display: inline-block; padding: 10px 20px; background: #6f42c1; color: white; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px;"
+                       title="Save complete topology with all data (devices, links, inventory, ARP) for loading later">
+                        ⬇ Save Full Topology
+                    </a>
                 </div>
             </div>
             {% endif %}
         </div>
         {% endif %}
-        
+
         {% if topology %}
         <div class="card">
             <h2 style="margin-bottom: 20px; color: #333;">Network Topology Map</h2>
-            <div class="topology-output">{{ topology }}</div>
+            <div id="topology-tree" class="topology-output">{{ topology }}</div>
         </div>
         {% endif %}
     </div>
+
+{% if topology_json %}
+<script>
+    // Full topology data for client-side tree rendering
+    const topologyData = {{ topology_json|safe }};
+    const displayFilters = {{ filters_json|safe }};
+
+    // Filter category mapping (same as visualizer)
+    const FILTER_CATEGORY_MAP = {
+        'include_routers': ['router', 'firewall'],
+        'include_switches': ['switch'],
+        'include_phones': ['phone'],
+        'include_servers': ['server'],
+        'include_aps': ['access_point'],
+        'include_other': ['unknown'],
+    };
+
+    function getVisibleCategories(filters) {
+        const cats = new Set();
+        for (const [key, categories] of Object.entries(FILTER_CATEGORY_MAP)) {
+            if (filters[key]) {
+                categories.forEach(c => cats.add(c));
+            }
+        }
+        return cats;
+    }
+
+    function renderTextTree(data, filters) {
+        const visibleCats = getVisibleCategories(filters);
+        const showL3 = !!filters.include_l3;
+
+        // Build device lookup
+        const deviceMap = {};
+        data.devices.forEach(d => { deviceMap[d.hostname] = d; });
+
+        // Build adjacency and link details (only for visible devices/links)
+        const adjacency = {};
+        const linkDetails = {};
+
+        // Initialize adjacency for all visible devices
+        data.devices.forEach(d => {
+            if (visibleCats.has(d.device_category || 'unknown')) {
+                adjacency[d.hostname] = adjacency[d.hostname] || new Set();
+            }
+        });
+
+        data.links.forEach(l => {
+            // Skip L3-only links if L3 filter is off
+            if (!showL3 && l.link_type === 'l3') return;
+
+            const src = l.local_device;
+            const tgt = l.remote_device;
+
+            // Both endpoints must be visible
+            const srcDev = deviceMap[src];
+            const tgtDev = deviceMap[tgt];
+            const srcCat = srcDev ? (srcDev.device_category || 'unknown') : 'unknown';
+            const tgtCat = tgtDev ? (tgtDev.device_category || 'unknown') : 'unknown';
+            if (!visibleCats.has(srcCat) || !visibleCats.has(tgtCat)) return;
+
+            adjacency[src] = adjacency[src] || new Set();
+            adjacency[tgt] = adjacency[tgt] || new Set();
+            adjacency[src].add(tgt);
+            adjacency[tgt].add(src);
+
+            const protos = (l.protocols || []).join('+');
+            linkDetails[src + '|' + tgt] = {
+                local_intf: l.local_intf || '?',
+                remote_intf: l.remote_intf || '?',
+                remote_ip: l.remote_ip || '',
+                protocols: protos
+            };
+        });
+
+        // Choose root
+        let root = data.seed_hostname;
+        if (!root || !adjacency[root]) {
+            root = Object.keys(adjacency)[0];
+        }
+        if (!root) return 'No devices match current filters';
+
+        // Build tree
+        const lines = [];
+        const visited = new Set();
+
+        function buildTree(node, prefix, isLast) {
+            visited.add(node);
+            const dev = deviceMap[node];
+            let label = node;
+            if (dev && dev.mgmt_ip) label = node + ' (' + dev.mgmt_ip + ')';
+            lines.push(prefix + label);
+
+            const neighbors = Array.from(adjacency[node] || [])
+                .filter(n => !visited.has(n))
+                .sort();
+
+            for (let i = 0; i < neighbors.length; i++) {
+                const neighbor = neighbors[i];
+                const isLastNeighbor = (i === neighbors.length - 1);
+
+                // Get link details
+                const info = linkDetails[node + '|' + neighbor] || linkDetails[neighbor + '|' + node] || {};
+                const localIntf = info.local_intf || '?';
+                const remoteIntf = info.remote_intf || '?';
+                const remoteIp = info.remote_ip || '';
+                const protoLabel = info.protocols ? '[' + info.protocols + ']' : '';
+
+                const connector = isLastNeighbor ? '\u2514\u2500' : '\u251c\u2500';
+                let connectionLine = prefix + (isLast ? '   ' : '\u2502  ') + connector + protoLabel + ' ' + localIntf + ' \u2194 ' + remoteIntf;
+                if (remoteIp) connectionLine += ' (' + remoteIp + ')';
+                lines.push(connectionLine);
+
+                const newPrefix = prefix + (isLast ? '   ' : '\u2502  ') + (isLastNeighbor ? '   ' : '\u2502  ');
+                buildTree(neighbor, newPrefix, isLastNeighbor);
+            }
+        }
+
+        buildTree(root, '', true);
+        return lines.join('\n');
+    }
+
+    // Read current filter state from checkboxes
+    function readFiltersFromCheckboxes() {
+        return {
+            include_routers: !!document.querySelector('input[name="include_routers"]').checked,
+            include_switches: !!document.querySelector('input[name="include_switches"]').checked,
+            include_phones: !!document.querySelector('input[name="include_phones"]').checked,
+            include_servers: !!document.querySelector('input[name="include_servers"]').checked,
+            include_aps: !!document.querySelector('input[name="include_aps"]').checked,
+            include_other: !!document.querySelector('input[name="include_other"]').checked,
+            include_l3: !!document.querySelector('input[name="include_l3"]').checked,
+            include_arp: !!document.querySelector('input[name="include_arp"]').checked,
+        };
+    }
+
+    function applyDisplayFilters() {
+        const filters = readFiltersFromCheckboxes();
+
+        // Update text tree
+        const treeEl = document.getElementById('topology-tree');
+        if (treeEl) {
+            treeEl.textContent = renderTextTree(topologyData, filters);
+        }
+
+        // Persist to localStorage so the visualization tab can pick them up
+        try { localStorage.setItem('nm_display_filters', JSON.stringify(filters)); } catch(e) {}
+    }
+
+    // Set checkboxes to match initial filter state
+    function setCheckboxesFromFilters(filters) {
+        for (const [key, val] of Object.entries(filters)) {
+            const cb = document.querySelector('input[name="' + key + '"]');
+            if (cb) cb.checked = !!val;
+        }
+    }
+
+    // Wire all filter checkboxes to trigger display update
+    function wireFilterCheckboxes() {
+        const allBoxes = document.querySelectorAll(
+            '#device_type_checkboxes input[type="checkbox"], ' +
+            'input[name="include_l3"], input[name="include_arp"]'
+        );
+        allBoxes.forEach(function(cb) {
+            cb.addEventListener('change', applyDisplayFilters);
+        });
+    }
+
+    // Initialize
+    setCheckboxesFromFilters(displayFilters);
+    wireFilterCheckboxes();
+    // Seed localStorage with initial filter state for the visualization tab
+    try { localStorage.setItem('nm_display_filters', JSON.stringify(displayFilters)); } catch(e) {}
+
+</script>
+{% endif %}
+
 <script>
     (function () {
         var master = document.getElementById('select_all_types');
@@ -412,6 +619,8 @@
         master.addEventListener('change', function () {
             boxes.forEach(function(b) { b.checked = master.checked; });
             master.indeterminate = false;
+            // Trigger display filter update if results are present
+            if (typeof applyDisplayFilters === 'function') applyDisplayFilters();
         });
 
         boxes.forEach(function(b) {

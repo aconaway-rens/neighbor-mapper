@@ -4,6 +4,7 @@ Extract neighbor information from show command output
 """
 
 import logging
+import re
 from typing import List, Dict, Optional
 
 logger = logging.getLogger(__name__)
@@ -464,6 +465,161 @@ def _is_ip(s: str) -> bool:
         return all(0 <= int(p) <= 255 for p in parts)
     except ValueError:
         return False
+
+
+def parse_show_version(output: str, device_type: str = None) -> Dict:
+    """
+    Parse 'show version' (or equivalent) output to extract inventory info.
+
+    Returns dict with keys: model, os_version, serial_number, uptime.
+    Missing fields are None.
+    """
+    result = {'model': None, 'os_version': None,
+              'serial_number': None, 'uptime': None}
+    if not output:
+        return result
+
+    # --- Cisco IOS / IOS-XE ---
+    # "cisco WS-C2960X-48FPS-L (APM86XXX) processor"
+    # "cisco ISR4451-X/K9 (2RU) processor"
+    m = re.search(r'cisco\s+(\S+)\s+.*?processor', output, re.I)
+    if m:
+        result['model'] = m.group(1)
+
+    # "Version 15.2(7)E4" or "Version 17.06.04"
+    m = re.search(r'Version\s+([\d.()A-Za-z]+)', output)
+    if m and not result['os_version']:
+        result['os_version'] = m.group(1)
+
+    # "Processor board ID FCW2234A0BC"
+    m = re.search(r'Processor [Bb]oard ID\s+(\S+)', output)
+    if m:
+        result['serial_number'] = m.group(1)
+
+    # "uptime is 55 days, 21 hours, 14 minutes"
+    m = re.search(r'uptime\s+is\s+(.+)', output, re.I)
+    if m:
+        result['uptime'] = m.group(1).strip()
+
+    # --- Cisco NX-OS ---
+    # "NXOS: version 9.3(8)"
+    m = re.search(r'NXOS:\s+version\s+(\S+)', output)
+    if m:
+        result['os_version'] = m.group(1)
+
+    # "cisco Nexus9000 C93180YC-EX chassis"
+    m = re.search(r'cisco\s+\S+\s+(\S+)\s+chassis', output, re.I)
+    if m:
+        result['model'] = m.group(1)
+
+    # "Kernel uptime is 127 day(s), 4 hour(s), ..."
+    m = re.search(r'Kernel uptime is\s+(.+)', output, re.I)
+    if m:
+        result['uptime'] = m.group(1).strip()
+
+    # --- Arista EOS ---
+    # "Arista DCS-7280SR-48C6-F"
+    m = re.search(r'Arista\s+(DCS-\S+)', output)
+    if m:
+        result['model'] = m.group(1)
+
+    # "Software image version: 4.28.3M"
+    m = re.search(r'Software image version:\s+(\S+)', output)
+    if m:
+        result['os_version'] = m.group(1)
+
+    # "Serial number:       JPE18350123"
+    m = re.search(r'Serial\s+number:\s+(\S+)', output, re.I)
+    if m:
+        result['serial_number'] = m.group(1)
+
+    # "Uptime:                 64 days, 8 hours, 12 minutes"
+    m = re.search(r'^Uptime:\s+(.+)', output, re.M | re.I)
+    if m and not result['uptime']:
+        result['uptime'] = m.group(1).strip()
+
+    # --- Extreme ExtremeXOS ---
+    # "System Type: X670-G2-48x-4q"
+    m = re.search(r'System Type:\s+(\S+)', output)
+    if m:
+        result['model'] = m.group(1)
+
+    # "ExtremeXOS version 30.7.1.4"
+    m = re.search(r'ExtremeXOS version\s+(\S+)', output)
+    if m:
+        result['os_version'] = m.group(1)
+
+    # "Serial number: 1131C-02368"  (Extreme format)
+    # Already handled by generic serial pattern above
+
+    # "SysUpTime: 89 days, 12 hours, 45 minutes"
+    m = re.search(r'SysUpTime:\s+(.+)', output)
+    if m:
+        result['uptime'] = m.group(1).strip()
+
+    # --- Juniper JunOS ---
+    # "Model: ex4300-48p"
+    m = re.search(r'^Model:\s+(\S+)', output, re.M)
+    if m:
+        result['model'] = m.group(1)
+
+    # "Junos: 18.4R3.3"
+    m = re.search(r'Junos:\s+(\S+)', output)
+    if m:
+        result['os_version'] = m.group(1)
+
+    # "System serial number: PE3718123456"
+    m = re.search(r'System serial number:\s+(\S+)', output, re.I)
+    if m:
+        result['serial_number'] = m.group(1)
+
+    # "System uptime: 102 days, 14 hours, ..."
+    m = re.search(r'System uptime:\s+(.+)', output, re.I)
+    if m:
+        result['uptime'] = m.group(1).strip()
+
+    # --- Palo Alto PAN-OS ---
+    # "sw-version: 10.2.3"
+    m = re.search(r'sw-version:\s+(\S+)', output)
+    if m:
+        result['os_version'] = m.group(1)
+
+    # "model: PA-3220"
+    m = re.search(r'^model:\s+(\S+)', output, re.M)
+    if m:
+        result['model'] = m.group(1)
+
+    # "serial: 0150C1234567890"
+    m = re.search(r'^serial:\s+(\S+)', output, re.M)
+    if m:
+        result['serial_number'] = m.group(1)
+
+    # "uptime: 45 days, 3:22:10"
+    m = re.search(r'^uptime:\s+(.+)', output, re.M)
+    if m and not result['uptime']:
+        result['uptime'] = m.group(1).strip()
+
+    # --- Fortinet FortiOS ---
+    # "Version: FortiGate-100F v7.2.4,build1396,220915 (GA.F)"
+    m = re.search(r'Version:\s+\S+\s+(v[\d.]+)', output)
+    if m:
+        result['os_version'] = m.group(1)
+
+    # Model from "Version: FortiGate-100F ..."
+    m = re.search(r'Version:\s+(FortiGate-\S+)', output)
+    if m:
+        result['model'] = m.group(1)
+
+    # "Serial-Number: FGT100FTK22001234"
+    m = re.search(r'Serial-Number:\s+(\S+)', output)
+    if m:
+        result['serial_number'] = m.group(1)
+
+    # "Uptime: 71 days, 5 hours, 22 minutes"
+    # Already handled by generic uptime pattern above
+
+    logger.info(f"Parsed version info: {result}")
+    return result
 
 
 def merge_neighbor_info(cdp_neighbors: List[Dict], lldp_neighbors: List[Dict],

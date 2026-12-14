@@ -49,16 +49,29 @@ class NetworkVisualizer:
         
         return result
     
-    def __init__(self, topology_data: Dict, seed_device: str = None):
+    # Map filter keys to device categories
+    FILTER_CATEGORY_MAP = {
+        'include_routers': ['router', 'firewall'],
+        'include_switches': ['switch'],
+        'include_phones': ['phone'],
+        'include_servers': ['server'],
+        'include_aps': ['access_point'],
+        'include_other': ['unknown'],
+    }
+
+    def __init__(self, topology_data: Dict, seed_device: str = None,
+                 initial_filters: Dict = None):
         """
         Initialize visualizer with topology data
-        
+
         Args:
             topology_data: Dictionary containing devices and connections
             seed_device: Optional seed device name to highlight
+            initial_filters: Display filter state for client-side filtering
         """
         self.topology = topology_data
         self.seed_device = seed_device
+        self.initial_filters = initial_filters or {}
         self.nodes = []
         self.edges = []
         
@@ -548,8 +561,19 @@ class NetworkVisualizer:
     <script>
         // Graph data
         const nodes = {json.dumps(self.nodes, indent=8)};
-        
+
         const links = {json.dumps(self.edges, indent=8)};
+
+        // Display filter state
+        const FILTER_CATEGORY_MAP = {{
+            'include_routers': ['router', 'firewall'],
+            'include_switches': ['switch'],
+            'include_phones': ['phone'],
+            'include_servers': ['server'],
+            'include_aps': ['access_point'],
+            'include_other': ['unknown'],
+        }};
+        let currentFilters = {json.dumps(self.initial_filters)};
         
         // Set up the SVG
         const width = window.innerWidth - 40;
@@ -980,6 +1004,95 @@ class NetworkVisualizer:
             }};
             img.src = url;
         }}
+
+        // --- Display filtering ---
+        function applyFilters(filters) {{
+            currentFilters = filters;
+
+            // Build set of visible categories from filters
+            const visibleCategories = new Set();
+            for (const [filterKey, categories] of Object.entries(FILTER_CATEGORY_MAP)) {{
+                if (filters[filterKey]) {{
+                    categories.forEach(c => visibleCategories.add(c));
+                }}
+            }}
+
+            const showL3 = !!filters.include_l3;
+            const showArp = !!filters.include_arp;
+
+            // Determine which nodes are visible
+            const visibleNodeIds = new Set();
+            nodes.forEach(n => {{
+                if (visibleCategories.has(n.type)) {{
+                    visibleNodeIds.add(n.id);
+                }}
+            }});
+
+            // If L3 is off, remove nodes only reachable via L3-only links
+            if (!showL3) {{
+                // Find nodes that have at least one non-L3 link
+                const hasNonL3Link = new Set();
+                links.forEach(l => {{
+                    if (l.link_type !== 'l3') {{
+                        const sid = typeof l.source === 'object' ? l.source.id : l.source;
+                        const tid = typeof l.target === 'object' ? l.target.id : l.target;
+                        hasNonL3Link.add(sid);
+                        hasNonL3Link.add(tid);
+                    }}
+                }});
+                // Keep seed device and any node with a non-L3 link
+                nodes.forEach(n => {{
+                    if (visibleNodeIds.has(n.id) && !hasNonL3Link.has(n.id) && !n.is_seed) {{
+                        visibleNodeIds.delete(n.id);
+                    }}
+                }});
+            }}
+
+            // Apply visibility to nodes
+            node.attr("display", d => visibleNodeIds.has(d.id) ? null : "none");
+            nodeLabels.attr("display", d => visibleNodeIds.has(d.id) ? null : "none");
+            seedMarkers.attr("display", d => visibleNodeIds.has(d.id) ? null : "none");
+            l3Labels.attr("display", d => visibleNodeIds.has(d.id) ? null : "none");
+
+            // ARP badges: hidden if node hidden OR ARP filter off
+            arpBadgeGroup.attr("display", d =>
+                (visibleNodeIds.has(d.id) && showArp) ? null : "none");
+
+            // Apply visibility to links
+            link.attr("display", d => {{
+                const sid = typeof d.source === 'object' ? d.source.id : d.source;
+                const tid = typeof d.target === 'object' ? d.target.id : d.target;
+                if (!visibleNodeIds.has(sid) || !visibleNodeIds.has(tid)) return "none";
+                if (!showL3 && d.link_type === 'l3') return "none";
+                return null;
+            }});
+
+            linkLabels.attr("display", function(d) {{
+                const sid = typeof d.source === 'object' ? d.source.id : d.source;
+                const tid = typeof d.target === 'object' ? d.target.id : d.target;
+                if (!visibleNodeIds.has(sid) || !visibleNodeIds.has(tid)) return "none";
+                if (!showL3 && d.link_type === 'l3') return "none";
+                return null;
+            }});
+        }}
+
+        // Load filters from localStorage (synced by the main page)
+        try {{
+            const stored = localStorage.getItem('nm_display_filters');
+            if (stored) currentFilters = JSON.parse(stored);
+        }} catch(e) {{}}
+
+        // Apply initial filters
+        applyFilters(currentFilters);
+
+        // Listen for filter changes from the main page tab via localStorage
+        window.addEventListener('storage', function(event) {{
+            if (event.key === 'nm_display_filters' && event.newValue) {{
+                try {{
+                    applyFilters(JSON.parse(event.newValue));
+                }} catch(e) {{}}
+            }}
+        }});
     </script>
 </body>
 </html>"""

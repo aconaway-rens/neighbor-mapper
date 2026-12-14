@@ -33,6 +33,10 @@ def topology_to_dict(topology, seed_ip=None, params=None):
             'device_category': device.device_category,
             'has_routing': device.has_routing,
             'platform': device.platform,
+            'model': device.model,
+            'os_version': device.os_version,
+            'serial_number': device.serial_number,
+            'uptime': device.uptime,
             'arp_entries': device.arp_entries if device.arp_entries else [],
         })
 
@@ -84,7 +88,11 @@ def generate_csv(data):
 
     # --- Devices section ---
     writer.writerow(['DEVICES'])
-    writer.writerow(['Hostname', 'Management IP', 'Category', 'Device Type', 'Has Routing', 'Platform'])
+    writer.writerow([
+        'Hostname', 'Management IP', 'Category', 'Device Type',
+        'Has Routing', 'Platform', 'Model', 'OS Version',
+        'Serial Number', 'Uptime',
+    ])
     for device in data.get('devices', []):
         writer.writerow([
             device.get('hostname', ''),
@@ -93,6 +101,10 @@ def generate_csv(data):
             device.get('device_type', ''),
             'Yes' if device.get('has_routing') else 'No',
             device.get('platform', ''),
+            device.get('model', ''),
+            device.get('os_version', ''),
+            device.get('serial_number', ''),
+            device.get('uptime', ''),
         ])
 
     # Blank separator row
@@ -148,8 +160,8 @@ _CATEGORY_BADGE = {
 
 _PDF_CSS = """
 @page {
-    size: letter;
-    margin: 0.75in;
+    size: letter landscape;
+    margin: 0.6in;
     @bottom-center {
         content: "Page " counter(page) " of " counter(pages);
         font-size: 8pt;
@@ -351,15 +363,18 @@ def _build_pdf_html(data):
                 f'<td><strong>{_esc(d.get("hostname", ""))}</strong></td>'
                 f'<td>{_esc(d.get("mgmt_ip", ""))}</td>'
                 f'<td>{_category_badge(d.get("device_category", ""))}</td>'
-                f'<td>{_esc(d.get("device_type", ""))}</td>'
-                f'<td>{_esc(d.get("platform", ""))}</td>'
+                f'<td>{_esc(d.get("model", "") or d.get("platform", ""))}</td>'
+                f'<td>{_esc(d.get("os_version", ""))}</td>'
+                f'<td>{_esc(d.get("serial_number", ""))}</td>'
+                f'<td>{_esc(d.get("uptime", ""))}</td>'
                 f'</tr>'
             )
         device_section = (
             f'<table>'
             f'<thead><tr>'
             f'<th>Hostname</th><th>Mgmt IP</th><th>Category</th>'
-            f'<th>Device Type</th><th>Platform</th>'
+            f'<th>Model</th><th>OS Version</th>'
+            f'<th>Serial</th><th>Uptime</th>'
             f'</tr></thead>'
             f'<tbody>{device_rows}</tbody>'
             f'</table>'
@@ -474,3 +489,35 @@ def generate_pdf(data):
     """Return topology data as a PDF (bytes) using WeasyPrint."""
     html_source = _build_pdf_html(data)
     return weasyprint.HTML(string=html_source).write_pdf()
+
+
+def generate_topology_save(data):
+    """
+    Generate a complete topology save file (JSON) that can be loaded
+    later to restore the full topology without re-running discovery.
+    """
+    save_data = {
+        'format': 'neighbor-mapper-topology',
+        'format_version': '1.0',
+        'generated_at': data.get('generated_at'),
+        'seed_ip': data.get('seed_ip'),
+        'params': data.get('params'),
+        'summary': data.get('summary'),
+        'devices': data.get('devices'),
+        'links': data.get('links'),
+    }
+    return json.dumps(save_data, indent=2)
+
+
+def load_topology_save(json_string):
+    """
+    Parse a topology save file and return the data dict.
+    Validates format and version. Raises ValueError if invalid.
+    """
+    data = json.loads(json_string)
+    if data.get('format') != 'neighbor-mapper-topology':
+        raise ValueError("Not a valid Neighbor Mapper topology file")
+    fmt_version = data.get('format_version', '1.0')
+    if fmt_version not in ('1.0',):
+        raise ValueError(f"Unsupported format version: {fmt_version}")
+    return data

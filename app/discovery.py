@@ -11,7 +11,8 @@ from netmiko import ConnectHandler, NetmikoTimeoutException, NetmikoAuthenticati
 
 from device_detector import DeviceTypeDetector
 from parsers import (parse_cdp_neighbors_detail, parse_lldp_neighbors_detail,
-                     merge_neighbor_info, parse_l3_neighbors, parse_arp_table)
+                     merge_neighbor_info, parse_l3_neighbors, parse_arp_table,
+                     parse_show_version)
 from mock_devices import is_mock_mode, get_mock_connection
 
 logger = logging.getLogger(__name__)
@@ -71,6 +72,19 @@ ARP_COMMANDS = {
     'default':       'show ip arp',
 }
 
+VERSION_COMMANDS = {
+    'cisco_ios':       'show version',
+    'cisco_xe':        'show version',
+    'cisco_nxos':      'show version',
+    'arista_eos':      'show version',
+    'juniper_junos':   'show version',
+    'extreme':         'show version',
+    'extreme_vsp':     'show version',
+    'paloalto_panos':  'show system info',
+    'fortinet':        'get system status',
+    'default':         'show version',
+}
+
 
 @dataclass
 class Device:
@@ -81,6 +95,10 @@ class Device:
     device_category: Optional[str] = None  # Category (e.g., "router", "switch", "firewall")
     has_routing: bool = False  # Whether device has routing capabilities (for L3 switches)
     platform: Optional[str] = None
+    model: Optional[str] = None
+    os_version: Optional[str] = None
+    serial_number: Optional[str] = None
+    uptime: Optional[str] = None
     links: List['Link'] = field(default_factory=list)
     arp_entries: List[Dict] = field(default_factory=list)
 
@@ -103,7 +121,10 @@ class Topology:
     """Network topology graph"""
     devices: Dict[str, Device] = field(default_factory=dict)
     
-    def add_device(self, hostname: str, mgmt_ip: str = None, device_type: str = None, device_category: str = None, platform: str = None):
+    def add_device(self, hostname: str, mgmt_ip: str = None, device_type: str = None,
+                   device_category: str = None, platform: str = None,
+                   model: str = None, os_version: str = None,
+                   serial_number: str = None, uptime: str = None):
         """Add a device to the topology, or update fields if it already exists."""
         if hostname not in self.devices:
             self.devices[hostname] = Device(
@@ -111,7 +132,11 @@ class Topology:
                 mgmt_ip=mgmt_ip,
                 device_type=device_type,
                 device_category=device_category,
-                platform=platform
+                platform=platform,
+                model=model,
+                os_version=os_version,
+                serial_number=serial_number,
+                uptime=uptime,
             )
         else:
             # Device may have been created as a placeholder by add_link before SSH.
@@ -125,6 +150,14 @@ class Topology:
                 d.device_category = device_category
             if platform and not d.platform:
                 d.platform = platform
+            if model and not d.model:
+                d.model = model
+            if os_version and not d.os_version:
+                d.os_version = os_version
+            if serial_number and not d.serial_number:
+                d.serial_number = serial_number
+            if uptime and not d.uptime:
+                d.uptime = uptime
     
     def find_hostname_by_ip(self, ip: str) -> Optional[str]:
         """Return the hostname of the device whose mgmt_ip matches ip, or None."""
@@ -184,23 +217,19 @@ class DiscoveryError(Exception):
 class TopologyDiscoverer:
     """Discovers network topology recursively"""
     
-    def __init__(self, device_detector: DeviceTypeDetector, max_depth: int = 3, filters: dict = None):
+    # Device categories that are infrastructure and should be SSH-crawled.
+    # Non-infrastructure devices (phones, servers, APs) are added as nodes
+    # but never queued for SSH discovery.
+    CRAWLABLE_CATEGORIES = {'router', 'switch', 'firewall'}
+
+    def __init__(self, device_detector: DeviceTypeDetector, max_depth: int = 3):
         self.detector = device_detector
         self.max_depth = max_depth
-        self.filters = filters or {
-            'include_routers': True,
-            'include_switches': True,
-            'include_phones': False,
-            'include_servers': False,
-            'include_aps': False,
-            'include_other': False,
-            'include_l3': False,
-        }
         self.topology = Topology()
         self.visited: Set[str] = set()
         self.failed: Dict[str, str] = {}  # Track failed devices {ip: reason}
         self.credentials = {}
-        logger.info(f"TopologyDiscoverer initialized with filters: {self.filters}")
+        logger.info(f"TopologyDiscoverer initialized (max_depth={max_depth})")
     
     def discover(self, seed_ip: str, seed_device_type: str, username: str, password: str) -> Topology:
         """
@@ -258,11 +287,20 @@ class TopologyDiscoverer:
 
                 # Add device to topology
                 self.topology.add_device(hostname, ip, device_type)
-                
-                # Collect ARP table (optional)
-                if self.filters.get('include_arp', False):
-                    arp_entries = self._discover_arp(conn, hostname, device_type)
-                    self.topology.devices[hostname].arp_entries = arp_entries
+
+                # Collect inventory (model, OS version, serial, uptime)
+                inv = self._collect_inventory(conn, hostname, device_type)
+                if inv:
+                    d = self.topology.devices[hostname]
+                    d.model = inv.get('model') or d.model
+                    d.os_version = inv.get('os_version') or d.os_version
+                    d.serial_number = (inv.get('serial_number')
+                                       or d.serial_number)
+                    d.uptime = inv.get('uptime') or d.uptime
+
+                # Collect ARP table
+                arp_entries = self._discover_arp(conn, hostname, device_type)
+                self.topology.devices[hostname].arp_entries = arp_entries
 
                 # Discover neighbors
                 neighbors = self._discover_neighbors(conn, hostname, device_type)
@@ -278,27 +316,6 @@ class TopologyDiscoverer:
                         continue
                     
                     neighbor_device_type, neighbor_device_category, neighbor_has_routing = neighbor_info
-                    
-                    # Check if this device type should be included based on filters
-                    should_include = False
-                    if neighbor_device_category == 'router':
-                        should_include = self.filters.get('include_routers', False)
-                    elif neighbor_device_category == 'firewall':
-                        should_include = self.filters.get('include_routers', False)
-                    elif neighbor_device_category == 'switch':
-                        should_include = self.filters.get('include_switches', False)
-                    elif neighbor_device_category == 'phone':
-                        should_include = self.filters.get('include_phones', False)
-                    elif neighbor_device_category == 'server':
-                        should_include = self.filters.get('include_servers', False)
-                    elif neighbor_device_category == 'access_point':
-                        should_include = self.filters.get('include_aps', False)
-                    else:
-                        should_include = self.filters.get('include_other', False)
-                    
-                    if not should_include:
-                        logger.info(f"⊗ Skipping {neighbor.get('remote_device', 'Unknown')}: {neighbor_device_category} filtered out by user settings")
-                        continue
                     
                     # Log what we found
                     logger.info(f"Neighbor: {neighbor.get('remote_device', 'Unknown')} - Type: {neighbor_device_type} - Category: {neighbor_device_category} - L3: {neighbor_has_routing} - Caps: {neighbor.get('remote_capabilities', 'None')}")
@@ -331,19 +348,16 @@ class TopologyDiscoverer:
                             d.platform = remote_platform
                     logger.info(f"✓ Added link: {hostname} ↔ {neighbor.get('remote_device', 'Unknown')}")
                     
-                    # Queue for discovery if we have an IP AND device should be crawled
+                    # Queue for SSH discovery if infrastructure device with an IP
                     if neighbor.get('remote_ip'):
-                        capabilities = neighbor.get('remote_capabilities', '')
-                        should_crawl = self.detector._should_crawl(capabilities, self.filters)
-                        
-                        if should_crawl:
+                        if neighbor_device_category in self.CRAWLABLE_CATEGORIES:
                             if neighbor['remote_ip'] not in self.visited:
                                 queue.append((neighbor['remote_ip'], neighbor_device_type, depth + 1))
                                 logger.info(f"→ Queued {neighbor['remote_device']} ({neighbor['remote_ip']}) as {neighbor_device_type} for depth {depth + 1}")
                             else:
                                 logger.info(f"⊗ Already visited {neighbor['remote_ip']}")
                         else:
-                            logger.info(f"⊗ Not queuing {neighbor.get('remote_device', 'Unknown')}: non-crawlable device type ({neighbor_device_category})")
+                            logger.info(f"⊗ Not queuing {neighbor.get('remote_device', 'Unknown')}: non-infrastructure device ({neighbor_device_category})")
                     else:
                         logger.info(f"⊗ Not queuing {neighbor.get('remote_device', 'Unknown')}: no IP address")
                 
@@ -469,19 +483,18 @@ class TopologyDiscoverer:
         except Exception as e:
             logger.warning(f"LLDP discovery failed on {hostname}: {e}")
 
-        # Try L3 routing protocols (optional, controlled by filter)
+        # Try L3 routing protocols
         l3_neighbors = []
-        if self.filters.get('include_l3', False):
-            commands = L3_COMMANDS.get(device_type, L3_COMMANDS['default'])
-            for protocol, command in commands.items():
-                try:
-                    output = conn.send_command(command, read_timeout=15)
-                    parsed = parse_l3_neighbors(output, protocol)
-                    if parsed:
-                        logger.info(f"Found {len(parsed)} {protocol.upper()} neighbors on {hostname}")
-                    l3_neighbors.extend(parsed)
-                except Exception as e:
-                    logger.debug(f"L3 {protocol.upper()} discovery failed on {hostname}: {e}")
+        commands = L3_COMMANDS.get(device_type, L3_COMMANDS['default'])
+        for protocol, command in commands.items():
+            try:
+                output = conn.send_command(command, read_timeout=15)
+                parsed = parse_l3_neighbors(output, protocol)
+                if parsed:
+                    logger.info(f"Found {len(parsed)} {protocol.upper()} neighbors on {hostname}")
+                l3_neighbors.extend(parsed)
+            except Exception as e:
+                logger.debug(f"L3 {protocol.upper()} discovery failed on {hostname}: {e}")
 
         # Merge all neighbor sources
         merged = merge_neighbor_info(cdp_neighbors, lldp_neighbors, l3_neighbors)
@@ -507,6 +520,19 @@ class TopologyDiscoverer:
             logger.warning(f"ARP collection failed on {hostname}: {e}")
             return []
 
+    def _collect_inventory(self, conn, hostname: str,
+                           device_type: str = None) -> Dict:
+        """Run 'show version' (or equivalent) and parse inventory fields."""
+        command = VERSION_COMMANDS.get(device_type, VERSION_COMMANDS['default'])
+        try:
+            output = conn.send_command(command, read_timeout=15)
+            info = parse_show_version(output, device_type)
+            logger.info(f"Inventory for {hostname}: {info}")
+            return info
+        except Exception as e:
+            logger.warning(f"Inventory collection failed on {hostname}: {e}")
+            return {}
+
     def _detect_neighbor_type(self, neighbor: Dict) -> Optional[tuple]:
         """
         Detect Netmiko device type and category for a neighbor
@@ -530,13 +556,13 @@ class TopologyDiscoverer:
         
         # Try CDP-based detection first (has better platform info)
         if platform:
-            device_type = self.detector.detect_from_cdp(platform, capabilities, self.filters)
+            device_type = self.detector.detect_from_cdp(platform, capabilities)
             if device_type:
                 return (device_type, device_category, has_routing)
         
         # Fall back to LLDP system description
         if system_desc:
-            device_type = self.detector.detect_from_lldp(system_desc, capabilities, self.filters)
+            device_type = self.detector.detect_from_lldp(system_desc, capabilities)
             if device_type:
                 return (device_type, device_category, has_routing)
 

@@ -2,3 +2,9 @@ logs/*
 __pycache__/
 *.pyc
 *.pyo
+
+# Python virtual environment
+.venv/
+
+# macOS
+.DS_Store

@@ -1,0 +1,848 @@
+# Mock Network Topology
+# Simulated multi-vendor network for testing without real hardware
+#
+# All MAC addresses use the RFC 9542 documentation range:
+#   00:00:5E:00:53:00 - 00:00:5E:00:53:FF
+#   Cisco dotted notation: 0000.5e00.53xx
+#
+# MAC assignments:
+#   0x01 = CORE-NX-01          0x07 = ACCESS-JUNIPER-01
+#   0x02 = DIST-EXTREME-01     0x08 = ACCESS-CISCO-01
+#   0x03 = DIST-ARISTA-01      0x09 = FW-PALOALTO-03
+#   0x04 = FW-PALOALTO-01      0x0a = EDGE-EXTREME-01
+#   0x05 = FW-PALOALTO-02      0x0b = WAN-ROUTER-01
+#   0x06 = FW-FORTINET-01
+#   0x10+ = end hosts / ARP-only entries
+
+# ─── Core Layer ────────────────────────────────────────────────
+
+192.168.1.1:
+  hostname: CORE-NX-01
+  device_type: cisco_nxos
+  platform: "cisco Nexus9000 N9K-C93180YC-EX"
+
+  version_output: |
+    Cisco Nexus Operating System (NX-OS) Software
+    TAC support: http://www.cisco.com/tac
+    Documents: http://www.cisco.com/en/US/products/ps9372/tsd_products_support_series_home.html
+    Copyright (c) 2002-2023, Cisco Systems, Inc. All rights reserved.
+    The copyrights to certain works contained herein are owned by
+    other third parties and are used and distributed under license.
+
+    Software
+      BIOS: version 08.38
+      NXOS: version 9.3(8)
+      BIOS compile time:  06/29/2021
+
+    Hardware
+      cisco Nexus9000 C93180YC-EX chassis
+      Intel(R) Xeon(R) CPU D-1528 @ 1.90GHz with 16399900 kB of memory.
+      Processor Board ID FDO22140ABC
+
+      Device name: CORE-NX-01
+      bootflash:   53298520 kB
+
+    Kernel uptime is 127 day(s), 4 hour(s), 23 minute(s), 11 second(s)
+
+  arp_output: |
+    Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+    Internet  192.168.1.1         -       0000.5e00.5301  ARPA   mgmt0
+    Internet  192.168.1.10        3       0000.5e00.5302  ARPA   Ethernet1/1
+    Internet  192.168.1.11        5       0000.5e00.5303  ARPA   Ethernet1/2
+    Internet  192.168.1.5         2       0000.5e00.5304  ARPA   Ethernet1/10
+    Internet  10.0.0.1            1       0000.5e00.530b  ARPA   Ethernet1/20
+    Internet  10.0.0.2            4       0000.5e00.5310  ARPA   Ethernet1/20
+    Internet  10.0.0.3            0       0000.5e00.5311  ARPA   Ethernet1/20
+
+  ospf_output: |
+    OSPF Process ID 1 VRF default
+    Total number of neighbors: 2
+
+    Neighbor ID     Pri   State           Dead Time   Address         Interface
+    192.168.1.10      1   FULL/DR         00:00:39    192.168.1.10    Eth1/1
+    192.168.1.11      1   FULL/BDR        00:00:37    192.168.1.11    Eth1/2
+
+  bgp_output: |
+    BGP neighbor is 10.0.0.1,  remote AS 65001, ebgp link,  Peer index 1
+      BGP version 4, remote router ID 10.0.0.1
+      BGP state = Established, up for 2d17h
+      Last read 00:00:43, Last write 00:00:19
+      Hold time is 180, keepalive interval is 60 seconds
+      Configured hold time is 180, keepalive interval is 60 seconds
+      Local host: 192.168.1.1, Local port: 179
+      Foreign host: 10.0.0.1, Foreign port: 63042
+
+  cdp_output: |
+    Device ID: DIST-EXTREME-01
+    Entry address(es):
+      IP address: 192.168.1.10
+    Platform: Extreme Summit X670-G2,  Capabilities: Router Switch
+    Interface: Ethernet1/1,  Port ID (outgoing port): 1:1
+    Holdtime : 164 sec
+
+    Version :
+    ExtremeXOS version 30.7.1.4
+
+    -------------------------
+    Device ID: DIST-ARISTA-01
+    Entry address(es):
+      IP address: 192.168.1.11
+    Platform: Arista DCS-7280SR-48C6,  Capabilities: Router Switch
+    Interface: Ethernet1/2,  Port ID (outgoing port): Ethernet1
+    Holdtime : 142 sec
+
+    Version :
+    Arista EOS version 4.28.3M
+
+    -------------------------
+    Device ID: FW-PALOALTO-01
+    Entry address(es):
+      IP address: 192.168.1.5
+    Platform: Palo Alto Networks PA-3220,  Capabilities: Router
+    Interface: Ethernet1/10,  Port ID (outgoing port): ethernet1/1
+    Holdtime : 155 sec
+
+    Version :
+    PAN-OS 10.2.3
+
+  lldp_output: |
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:02
+    Port id: 1:1
+    Port Description: Port 1:1
+    System Name: DIST-EXTREME-01
+
+    System Description:
+    ExtremeXOS (X670-G2) version 30.7.1.4 by release-manager
+
+    Time remaining: 112 seconds
+    System Capabilities: B,R
+    Enabled Capabilities: B,R
+    Management Addresses:
+        IP: 192.168.1.10
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        10GbaseT(FD)
+    Vlan ID: 1
+
+    Local Port id: Eth1/1
+
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:03
+    Port id: Ethernet1
+    Port Description: Ethernet1
+    System Name: DIST-ARISTA-01
+
+    System Description:
+    Arista Networks EOS version 4.28.3M running on an Arista DCS-7280SR-48C6
+
+    Time remaining: 97 seconds
+    System Capabilities: B,R
+    Enabled Capabilities: B,R
+    Management Addresses:
+        IP: 192.168.1.11
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        10GbaseT(FD)
+    Vlan ID: 1
+
+    Local Port id: Eth1/2
+
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:04
+    Port id: ethernet1/1
+    Port Description: ethernet1/1
+    System Name: FW-PALOALTO-01
+
+    System Description:
+    Palo Alto Networks PA-3220 running PAN-OS 10.2.3
+
+    Time remaining: 105 seconds
+    System Capabilities: R
+    Enabled Capabilities: R
+    Management Addresses:
+        IP: 192.168.1.5
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        1000baseT(FD)
+
+    Local Port id: Eth1/10
+
+# ─── Distribution Layer ───────────────────────────────────────
+
+192.168.1.10:
+  hostname: DIST-EXTREME-01
+  device_type: extreme
+  platform: "Extreme Summit X670-G2"
+
+  version_output: |
+    Switch    : 800618-00-06 1131C-02368 Rev 06 IMG: 30.7.1.4
+                                  BootROM: 1.0.2.2    IMG: 30.7.1.4
+    Image   : ExtremeXOS version 30.7.1.4 by release-manager
+              on Mon Jan 16 10:50:12 EST 2023
+     BootROM : Default 1.0.2.2
+    System Type: X670-G2-48x-4q
+    System MAC: 00:00:5E:00:53:02
+    SysUpTime: 89 days, 12 hours, 45 minutes
+    Serial number: 1131C-02368
+
+  cdp_output: ""
+
+  arp_output: |
+    Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+    Internet  192.168.1.10        -       0000.5e00.5302  ARPA   vlan10
+    Internet  192.168.1.1         2       0000.5e00.5301  ARPA   1:1
+    Internet  192.168.1.20        1       0000.5e00.5307  ARPA   1:10
+    Internet  192.168.1.6         3       0000.5e00.5306  ARPA   1:15
+    Internet  10.10.1.1           0       0000.5e00.5312  ARPA   vlan100
+    Internet  10.10.1.10          2       0000.5e00.5313  ARPA   vlan100
+    Internet  10.10.1.20          5       0000.5e00.5314  ARPA   vlan100
+    Internet  10.10.1.30          1       0000.5e00.5315  ARPA   vlan100
+    Internet  10.10.1.40          4       0000.5e00.5316  ARPA   vlan100
+    Internet  10.10.2.1           0       0000.5e00.5317  ARPA   vlan200
+    Internet  10.10.2.10          2       0000.5e00.5318  ARPA   vlan200
+
+  lldp_output: |
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:01
+    Port id: Eth1/1
+    Port Description: Ethernet1/1
+    System Name: CORE-NX-01
+
+    System Description:
+    Cisco Nexus Operating System (NX-OS) Software, Version 9.3(8)
+
+    Time remaining: 115 seconds
+    System Capabilities: B,R
+    Enabled Capabilities: B,R
+    Management Addresses:
+        IP: 192.168.1.1
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        10GbaseT(FD)
+    Vlan ID: 1
+
+    Local Port id: 1:1
+
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:07
+    Port id: ge-0/0/10
+    Port Description: ge-0/0/10
+    System Name: ACCESS-JUNIPER-01
+
+    System Description:
+    Juniper Networks, Inc. ex4300-48p Ethernet Switch, kernel JUNOS 18.4R3.3
+
+    Time remaining: 108 seconds
+    System Capabilities: B,R
+    Enabled Capabilities: B,R
+    Management Addresses:
+        IP: 192.168.1.20
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        1000baseT(FD)
+    Vlan ID: 1
+
+    Local Port id: 1:10
+
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:06
+    Port id: port1
+    Port Description: port1
+    System Name: FW-FORTINET-01
+
+    System Description:
+    FortiGate-100F v7.2.4,build1396,220915 (GA.F)
+
+    Time remaining: 102 seconds
+    System Capabilities: B,R
+    Enabled Capabilities: B,R
+    Management Addresses:
+        IP: 192.168.1.6
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        1000baseT(FD)
+
+    Local Port id: 1:15
+
+192.168.1.11:
+  hostname: DIST-ARISTA-01
+  device_type: arista_eos
+  platform: "Arista DCS-7280SR-48C6"
+
+  version_output: |
+    Arista DCS-7280SR-48C6-F
+    Hardware version:    21.05
+    Serial number:       JPE18350123
+    System MAC address:  0000.5e00.5303
+
+    Software image version: 4.28.3M
+    Architecture:           x86_64
+    Internal build version: 4.28.3M-26379303.4283M
+    Internal build ID:      f6ad3c19-36b8-47d7-82e7-55ab5c714e1e
+
+    Uptime:                 64 days, 8 hours, 12 minutes
+    Total memory:           32457852 kB
+    Free memory:            24338124 kB
+
+  cdp_output: ""
+
+  arp_output: |
+    Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+    Internet  192.168.1.11        -       0000.5e00.5303  ARPA   Management1
+    Internet  192.168.1.1         1       0000.5e00.5301  ARPA   Ethernet1
+    Internet  192.168.1.7         2       0000.5e00.5305  ARPA   Ethernet10
+    Internet  192.168.1.21        3       0000.5e00.5308  ARPA   Ethernet20
+    Internet  10.20.1.1           0       0000.5e00.5319  ARPA   Vlan20
+    Internet  10.20.1.11          1       0000.5e00.531a  ARPA   Vlan20
+    Internet  10.20.1.21          4       0000.5e00.531b  ARPA   Vlan20
+    Internet  10.20.1.31          2       0000.5e00.531c  ARPA   Vlan20
+    Internet  10.20.2.1           0       0000.5e00.531d  ARPA   Vlan30
+    Internet  10.20.2.11          3       0000.5e00.531e  ARPA   Vlan30
+
+  lldp_output: |
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:01
+    Port id: Eth1/2
+    Port Description: Ethernet1/2
+    System Name: CORE-NX-01
+
+    System Description:
+    Cisco Nexus Operating System (NX-OS) Software, Version 9.3(8)
+
+    Time remaining: 108 seconds
+    System Capabilities: B,R
+    Enabled Capabilities: B,R
+    Management Addresses:
+        IP: 192.168.1.1
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        10GbaseT(FD)
+    Vlan ID: 1
+
+    Local Port id: Ethernet1
+
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:05
+    Port id: ethernet1/2
+    Port Description: ethernet1/2
+    System Name: FW-PALOALTO-02
+
+    System Description:
+    Palo Alto Networks PA-850 running PAN-OS 10.2.3
+
+    Time remaining: 95 seconds
+    System Capabilities: R
+    Enabled Capabilities: R
+    Management Addresses:
+        IP: 192.168.1.7
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        1000baseT(FD)
+
+    Local Port id: Ethernet10
+
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:08
+    Port id: GigabitEthernet0/1
+    Port Description: GigabitEthernet0/1
+    System Name: ACCESS-CISCO-01
+
+    System Description:
+    Cisco IOS Software, C2960X Software
+
+    Time remaining: 112 seconds
+    System Capabilities: B
+    Enabled Capabilities: B
+    Management Addresses:
+        IP: 192.168.1.21
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        1000baseT(FD)
+    Vlan ID: 1
+
+    Local Port id: Ethernet20
+
+# ─── Firewalls ─────────────────────────────────────────────────
+
+192.168.1.5:
+  hostname: FW-PALOALTO-01
+  device_type: paloalto_panos
+  platform: "Palo Alto Networks PA-3220"
+
+  version_output: |
+    sw-version: 10.2.3
+    model: PA-3220
+    serial: 0150C1234567890
+    uptime: 45 days, 3:22:10
+
+  cdp_output: ""
+
+  arp_output: |
+    Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+    Internet  192.168.1.5         -       0000.5e00.5304  ARPA   ethernet1/1
+    Internet  192.168.1.1         1       0000.5e00.5301  ARPA   ethernet1/1
+    Internet  172.16.0.1          0       0000.5e00.531f  ARPA   ethernet1/2
+    Internet  172.16.0.10         3       0000.5e00.5320  ARPA   ethernet1/2
+    Internet  172.16.0.20         5       0000.5e00.5321  ARPA   ethernet1/2
+
+  lldp_output: |
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:01
+    Port id: Eth1/10
+    Port Description: Ethernet1/10
+    System Name: CORE-NX-01
+
+    System Description:
+    Cisco Nexus Operating System (NX-OS) Software, Version 9.3(8)
+
+    Time remaining: 95 seconds
+    System Capabilities: B,R
+    Enabled Capabilities: B,R
+    Management Addresses:
+        IP: 192.168.1.1
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        1000baseT(FD)
+    Vlan ID: 1
+
+    Local Port id: ethernet1/1
+
+192.168.1.7:
+  hostname: FW-PALOALTO-02
+  device_type: paloalto_panos
+  platform: "Palo Alto Networks PA-850"
+
+  version_output: |
+    sw-version: 10.2.3
+    model: PA-850
+    serial: 0150C9876543210
+    uptime: 32 days, 18:44:05
+
+  cdp_output: ""
+
+  arp_output: |
+    Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+    Internet  192.168.1.7         -       0000.5e00.5305  ARPA   ethernet1/2
+    Internet  192.168.1.11        2       0000.5e00.5303  ARPA   ethernet1/2
+    Internet  10.30.0.1           0       0000.5e00.5322  ARPA   ethernet1/1
+    Internet  10.30.0.10          1       0000.5e00.5323  ARPA   ethernet1/1
+    Internet  10.30.0.20          3       0000.5e00.5324  ARPA   ethernet1/1
+
+  lldp_output: |
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:03
+    Port id: Ethernet10
+    Port Description: Ethernet10
+    System Name: DIST-ARISTA-01
+
+    System Description:
+    Arista Networks EOS version 4.28.3M running on an Arista DCS-7280SR-48C6
+
+    Time remaining: 102 seconds
+    System Capabilities: B,R
+    Enabled Capabilities: B,R
+    Management Addresses:
+        IP: 192.168.1.11
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        1000baseT(FD)
+    Vlan ID: 1
+
+    Local Port id: ethernet1/2
+
+192.168.1.6:
+  hostname: FW-FORTINET-01
+  device_type: fortinet
+  platform: FortiGate-100F
+
+  version_output: |
+    Version: FortiGate-100F v7.2.4,build1396,220915 (GA.F)
+    Serial-Number: FGT100FTK22001234
+    BIOS version: 05000014
+    System time: Mon Mar 9 10:15:32 2026
+    Hostname: FW-FORTINET-01
+    Uptime: 71 days, 5 hours, 22 minutes
+
+  cdp_output: ""
+
+  arp_output: |
+    Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+    Internet  192.168.1.6         -       0000.5e00.5306  ARPA   port1
+    Internet  192.168.1.10        2       0000.5e00.5302  ARPA   port1
+    Internet  10.40.0.1           0       0000.5e00.5325  ARPA   port2
+    Internet  10.40.0.10          3       0000.5e00.5326  ARPA   port2
+    Internet  10.40.0.20          1       0000.5e00.5327  ARPA   port2
+
+  lldp_output: |
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:02
+    Port id: 1:15
+    Port Description: Port 1:15
+    System Name: DIST-EXTREME-01
+
+    System Description:
+    ExtremeXOS (X670-G2) version 30.7.1.4 by release-manager
+
+    Time remaining: 98 seconds
+    System Capabilities: B,R
+    Enabled Capabilities: B,R
+    Management Addresses:
+        IP: 192.168.1.10
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        1000baseT(FD)
+    Vlan ID: 1
+
+    Local Port id: port1
+
+192.168.1.8:
+  hostname: FW-PALOALTO-03
+  device_type: paloalto_panos
+  platform: "Palo Alto Networks PA-440"
+
+  version_output: |
+    sw-version: 10.2.3
+    model: PA-440
+    serial: 0150C1112223334
+    uptime: 28 days, 9:15:44
+
+  cdp_output: ""
+
+  arp_output: |
+    Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+    Internet  192.168.1.8         -       0000.5e00.5309  ARPA   ethernet1/3
+    Internet  192.168.1.20        1       0000.5e00.5307  ARPA   ethernet1/3
+    Internet  10.70.0.1           0       0000.5e00.533a  ARPA   ethernet1/1
+    Internet  10.70.0.10          2       0000.5e00.533b  ARPA   ethernet1/1
+
+  lldp_output: |
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:07
+    Port id: ge-0/0/20
+    Port Description: ge-0/0/20
+    System Name: ACCESS-JUNIPER-01
+
+    System Description:
+    Juniper Networks, Inc. ex4300-48p Ethernet Switch, kernel JUNOS 18.4R3.3
+
+    Time remaining: 88 seconds
+    System Capabilities: B,R
+    Enabled Capabilities: B,R
+    Management Addresses:
+        IP: 192.168.1.20
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        1000baseT(FD)
+    Vlan ID: 1
+
+    Local Port id: ethernet1/3
+
+# ─── Access Layer ──────────────────────────────────────────────
+
+192.168.1.20:
+  hostname: ACCESS-JUNIPER-01
+  device_type: juniper_junos
+  platform: "Juniper EX4300-48P"
+
+  version_output: |
+    Hostname: ACCESS-JUNIPER-01
+    Model: ex4300-48p
+    Junos: 18.4R3.3
+    JUNOS EX  Software Suite [18.4R3.3]
+    JUNOS Online Documentation [18.4R3.3]
+    System serial number: PE3718123456
+    System uptime: 102 days, 14 hours, 33 minutes, 8 seconds
+
+  cdp_output: ""
+
+  arp_output: |
+    Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+    Internet  192.168.1.20        -       0000.5e00.5307  ARPA   me0
+    Internet  192.168.1.10        1       0000.5e00.5302  ARPA   ge-0/0/10
+    Internet  10.50.1.1           0       0000.5e00.5328  ARPA   vlan.50
+    Internet  10.50.1.10          2       0000.5e00.5329  ARPA   vlan.50
+    Internet  10.50.1.20          4       0000.5e00.532a  ARPA   vlan.50
+    Internet  10.50.1.30          1       0000.5e00.532b  ARPA   vlan.50
+    Internet  10.50.1.40          3       0000.5e00.532c  ARPA   vlan.50
+    Internet  10.50.1.50          0       0000.5e00.532d  ARPA   vlan.50
+    Internet  10.50.1.60          2       0000.5e00.532e  ARPA   vlan.50
+
+  lldp_output: |
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:02
+    Port id: 1:10
+    Port Description: Port 1:10
+    System Name: DIST-EXTREME-01
+
+    System Description:
+    ExtremeXOS (X670-G2) version 30.7.1.4 by release-manager
+
+    Time remaining: 115 seconds
+    System Capabilities: B,R
+    Enabled Capabilities: B,R
+    Management Addresses:
+        IP: 192.168.1.10
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        1000baseT(FD)
+    Vlan ID: 1
+
+    Local Port id: ge-0/0/10
+
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:09
+    Port id: ethernet1/3
+    Port Description: ethernet1/3
+    System Name: FW-PALOALTO-03
+
+    System Description:
+    Palo Alto Networks PA-440 running PAN-OS 10.2.3
+
+    Time remaining: 92 seconds
+    System Capabilities: R
+    Enabled Capabilities: R
+    Management Addresses:
+        IP: 192.168.1.8
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        1000baseT(FD)
+
+    Local Port id: ge-0/0/20
+
+192.168.1.21:
+  hostname: ACCESS-CISCO-01
+  device_type: cisco_ios
+  platform: "cisco WS-C2960X-48"
+
+  version_output: |
+    Cisco IOS Software, C2960X Software (C2960X-UNIVERSALK9-M), Version 15.2(7)E4, RELEASE SOFTWARE (fc2)
+    Technical Support: http://www.cisco.com/techsupport
+    Copyright (c) 1986-2021 by Cisco Systems, Inc.
+
+    ROM: Bootstrap program is C2960X boot loader
+    BOOTLDR: C2960X Boot Loader (C2960X-HBOOT-M) Version 15.2(5r)E2, RELEASE SOFTWARE (fc1)
+
+    ACCESS-CISCO-01 uptime is 55 days, 21 hours, 14 minutes
+    System returned to ROM by power-on
+    System image file is "flash:c2960x-universalk9-mz.152-7.E4.bin"
+
+    cisco WS-C2960X-48FPS-L (APM86XXX) processor (revision D0) with 524288K bytes of memory.
+    Processor board ID FCW2234A0BC
+
+  arp_output: |
+    Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+    Internet  192.168.1.21        -       0000.5e00.5308  ARPA   Vlan1
+    Internet  192.168.1.11        1       0000.5e00.5303  ARPA   GigabitEthernet0/1
+    Internet  192.168.1.100       0       0000.5e00.532f  ARPA   GigabitEthernet0/5
+    Internet  192.168.1.50        2       0000.5e00.5330  ARPA   GigabitEthernet0/10
+    Internet  192.168.1.200       1       0000.5e00.5331  ARPA   GigabitEthernet0/15
+    Internet  192.168.1.201       3       0000.5e00.5332  ARPA   GigabitEthernet0/16
+    Internet  192.168.1.202       0       0000.5e00.5333  ARPA   GigabitEthernet0/17
+    Internet  192.168.1.203       4       0000.5e00.5334  ARPA   GigabitEthernet0/18
+    Internet  192.168.1.204       2       0000.5e00.5335  ARPA   GigabitEthernet0/19
+    Internet  192.168.1.205       1       0000.5e00.5336  ARPA   GigabitEthernet0/20
+
+  cdp_output: |
+    Device ID: SEP001122334455
+    Entry address(es):
+      IP address: 192.168.1.100
+    Platform: Cisco IP Phone 7965,  Capabilities: Host Phone
+    Interface: GigabitEthernet0/5,  Port ID (outgoing port): Port 1
+    Holdtime : 156 sec
+
+    Version :
+    SCCP75.9-4-2SR3-1S
+
+    -------------------------
+    Device ID: AP-OFFICE-01
+    Entry address(es):
+      IP address: 192.168.1.50
+    Platform: Cisco AIR-AP3802I-B-K9,  Capabilities: Trans-Bridge
+    Interface: GigabitEthernet0/10,  Port ID (outgoing port): GigabitEthernet0
+    Holdtime : 143 sec
+
+    Version :
+    Cisco IOS Software, AP3800 Software (AP3G2-K9W8-M), Version 17.3.4
+
+    -------------------------
+    Device ID: SRV-DB-01
+    Entry address(es):
+      IP address: 192.168.1.200
+    Platform: VMware ESXi,  Capabilities: Host
+    Interface: GigabitEthernet0/15,  Port ID (outgoing port): eth0
+    Holdtime : 138 sec
+
+    Version :
+    Ubuntu 20.04 LTS
+
+  lldp_output: |
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:03
+    Port id: Ethernet20
+    Port Description: Ethernet20
+    System Name: DIST-ARISTA-01
+
+    System Description:
+    Arista Networks EOS version 4.28.3M running on an Arista DCS-7280SR-48C6
+
+    Time remaining: 105 seconds
+    System Capabilities: B,R
+    Enabled Capabilities: B,R
+    Management Addresses:
+        IP: 192.168.1.11
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        1000baseT(FD)
+    Vlan ID: 1
+
+    Local Port id: Gi0/1
+
+# ─── Edge ──────────────────────────────────────────────────────
+
+192.168.1.30:
+  hostname: EDGE-EXTREME-01
+  device_type: extreme
+  platform: "Extreme Summit X460-G2"
+
+  version_output: |
+    Switch    : 800611-00-04 1128A-04567 Rev 04 IMG: 30.7.1.4
+                                  BootROM: 1.0.1.8    IMG: 30.7.1.4
+    Image   : ExtremeXOS version 30.7.1.4 by release-manager
+              on Mon Jan 16 10:50:12 EST 2023
+     BootROM : Default 1.0.1.8
+    System Type: X460-G2-48p-10G4
+    System MAC: 00:00:5E:00:53:0A
+    SysUpTime: 34 days, 6 hours, 18 minutes
+    Serial number: 1128A-04567
+
+  cdp_output: ""
+
+  arp_output: |
+    Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+    Internet  192.168.1.30        -       0000.5e00.530a  ARPA   vlan1
+    Internet  192.168.1.10        1       0000.5e00.5302  ARPA   1:1
+    Internet  10.60.1.1           0       0000.5e00.5337  ARPA   vlan60
+    Internet  10.60.1.10          2       0000.5e00.5338  ARPA   vlan60
+    Internet  10.60.1.20          3       0000.5e00.5339  ARPA   vlan60
+
+  lldp_output: |
+    ------------------------------------------------
+    Chassis id: 00:00:5E:00:53:02
+    Port id: 1:20
+    Port Description: Port 1:20
+    System Name: DIST-EXTREME-01
+
+    System Description:
+    ExtremeXOS (X670-G2) version 30.7.1.4 by release-manager
+
+    Time remaining: 110 seconds
+    System Capabilities: B,R
+    Enabled Capabilities: B,R
+    Management Addresses:
+        IP: 192.168.1.10
+    Auto Negotiation - supported, enabled
+    Physical media capabilities:
+        1000baseT(FD)
+    Vlan ID: 1
+
+    Local Port id: 1:1
+
+# ─── Non-crawlable Leaf Devices ───────────────────────────────
+
+192.168.1.100:
+  hostname: SEP001122334455
+  device_type: cisco_ios
+  platform: "Cisco IP Phone 7965"
+
+  cdp_output: |
+    Device ID: ACCESS-CISCO-01
+    Entry address(es):
+      IP address: 192.168.1.21
+    Platform: cisco WS-C2960X-48,  Capabilities: Switch IGMP
+    Interface: Port 1,  Port ID (outgoing port): GigabitEthernet0/5
+    Holdtime : 156 sec
+
+    Version :
+    Cisco IOS Software, C2960X Software
+
+  lldp_output: ""
+
+192.168.1.50:
+  hostname: AP-OFFICE-01
+  device_type: cisco_ios
+  platform: "Cisco AIR-AP3802I-B-K9"
+
+  cdp_output: |
+    Device ID: ACCESS-CISCO-01
+    Entry address(es):
+      IP address: 192.168.1.21
+    Platform: cisco WS-C2960X-48,  Capabilities: Switch IGMP
+    Interface: GigabitEthernet0,  Port ID (outgoing port): GigabitEthernet0/15
+    Holdtime : 148 sec
+
+    Version :
+    Cisco IOS Software, C2960X Software
+
+  lldp_output: ""
+
+192.168.1.200:
+  hostname: SRV-DB-01
+  device_type: linux
+  platform: VMware ESXi
+
+  cdp_output: |
+    Device ID: ACCESS-CISCO-01
+    Entry address(es):
+      IP address: 192.168.1.21
+    Platform: cisco WS-C2960X-48,  Capabilities: Switch IGMP
+    Interface: eth0,  Port ID (outgoing port): GigabitEthernet0/15
+    Holdtime : 138 sec
+
+    Version :
+    Cisco IOS Software, C2960X Software
+
+  lldp_output: ""
+
+# ─── L3-only WAN (BGP from CORE-NX-01, no CDP/LLDP) ──────────
+
+10.0.0.1:
+  hostname: WAN-ROUTER-01
+  device_type: cisco_ios
+  platform: "Cisco ISR4451-X/K9"
+
+  version_output: |
+    Cisco IOS XE Software, Version 17.06.04
+    Cisco IOS Software [Bengaluru], ISR Software (X86_64_LINUX_IOSD-UNIVERSALK9-M), Version 17.6.4, RELEASE SOFTWARE (fc1)
+    Technical Support: http://www.cisco.com/techsupport
+
+    ROM: IOS-XE ROMMON
+
+    WAN-ROUTER-01 uptime is 200 days, 3 hours, 45 minutes
+    System returned to ROM by reload
+    System image file is "bootflash:isr4400-universalk9.17.06.04.SPA.bin"
+
+    cisco ISR4451-X/K9 (2RU) processor with 7941926K/6147K bytes of memory.
+    Processor board ID FJC2151D0AB
+
+  cdp_output: ""
+  lldp_output: ""
+
+  arp_output: |
+    Protocol  Address          Age (min)  Hardware Addr   Type   Interface
+    Internet  10.0.0.1            -       0000.5e00.530b  ARPA   GigabitEthernet0/0
+    Internet  192.168.1.1         2       0000.5e00.5301  ARPA   GigabitEthernet0/0
+    Internet  10.0.0.10           0       0000.5e00.533c  ARPA   GigabitEthernet0/1
+    Internet  10.0.0.20           1       0000.5e00.533d  ARPA   GigabitEthernet0/1
+    Internet  10.0.0.30           4       0000.5e00.533e  ARPA   GigabitEthernet0/1
+
+  bgp_output: |
+    BGP neighbor is 192.168.1.1,  remote AS 65000, ebgp link,  Peer index 1
+      BGP version 4, remote router ID 192.168.1.1
+      BGP state = Established, up for 2d17h
+      Last read 00:00:43, Last write 00:00:19
+      Hold time is 180, keepalive interval is 60 seconds
+      Local host: 10.0.0.1, Local port: 179
+      Foreign host: 192.168.1.1, Foreign port: 63042
+
+  ospf_output: ""

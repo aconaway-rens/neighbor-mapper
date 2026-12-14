@@ -9,7 +9,7 @@ import logging
 import os
 from flask import Flask, render_template, request, jsonify, send_file
 from device_detector import DeviceTypeDetector
-from discovery import TopologyDiscoverer, render_topology_tree, DiscoveryError
+from discovery import TopologyDiscoverer, Topology, Link, render_topology_tree, DiscoveryError
 from visualizer import NetworkVisualizer
 import exporter
 
@@ -77,18 +77,14 @@ def discover():
     password = request.form.get('password', '')
     max_depth = int(request.form.get('max_depth', 3))
     
-    # Get filter settings
+    # Display filters default to all-on (client-side only, not in the discovery form)
     filters = {
-        'include_routers': request.form.get('include_routers') == 'true',
-        'include_switches': request.form.get('include_switches') == 'true',
-        'include_phones': request.form.get('include_phones') == 'true',
-        'include_servers': request.form.get('include_servers') == 'true',
-        'include_aps': request.form.get('include_aps') == 'true',
-        'include_other': request.form.get('include_other') == 'true',
-        'include_l3': request.form.get('include_l3') == 'true',
-        'include_arp': request.form.get('include_arp') == 'true',
+        'include_routers': True, 'include_switches': True,
+        'include_phones': True, 'include_servers': True,
+        'include_aps': True, 'include_other': True,
+        'include_l3': True, 'include_arp': True,
     }
-    
+
     # Validate inputs
     if not all([seed_ip, device_type, username, password]):
         return render_template('index.html', 
@@ -100,8 +96,8 @@ def discover():
     logger.info(f"Filters: {filters}")
     
     try:
-        # Create discoverer
-        discoverer = TopologyDiscoverer(detector, max_depth=max_depth, filters=filters)
+        # Create discoverer (always discovers everything; filters are display-only)
+        discoverer = TopologyDiscoverer(detector, max_depth=max_depth)
         
         # Run discovery
         topology = discoverer.discover(seed_ip, device_type, username, password)
@@ -181,7 +177,8 @@ def discover():
                     seed_hostname = device_name
                     break
             
-            visualizer = NetworkVisualizer(topology_dict, seed_device=seed_hostname)
+            visualizer = NetworkVisualizer(topology_dict, seed_device=seed_hostname,
+                                          initial_filters=filters)
             viz_filename = f"topology_{seed_ip.replace('.', '_')}.html"
             viz_path = os.path.join('/tmp', viz_filename)
             visualizer.generate_html(viz_path)
@@ -190,10 +187,35 @@ def discover():
         except Exception as e:
             logger.warning(f"Failed to generate visualization: {e}")
         
+        # Build topology JSON for client-side tree rendering and filtering
+        topology_json_data = {
+            'devices': [],
+            'links': [],
+            'seed_hostname': seed_hostname,
+        }
+        for dname, dobj in topology.devices.items():
+            topology_json_data['devices'].append({
+                'hostname': dname,
+                'mgmt_ip': dobj.mgmt_ip,
+                'device_category': dobj.device_category or 'unknown',
+            })
+            for lnk in dobj.links:
+                topology_json_data['links'].append({
+                    'local_device': lnk.local_device,
+                    'local_intf': lnk.local_intf,
+                    'remote_device': lnk.remote_device,
+                    'remote_intf': lnk.remote_intf,
+                    'remote_ip': lnk.remote_ip,
+                    'protocols': lnk.protocols or [],
+                    'link_type': 'l3' if (set(p.upper() for p in (lnk.protocols or [])) <= {'OSPF','EIGRP','BGP','IS-IS'} and lnk.protocols) else 'l2',
+                })
+
         return render_template('index.html',
                              device_types=DEVICE_TYPES,
                              version=VERSION,
                              topology=tree_output,
+                             topology_json=json.dumps(topology_json_data),
+                             filters_json=json.dumps(filters),
                              summary=summary,
                              visualization=viz_file,
                              export_key=export_key,
@@ -286,6 +308,170 @@ def export_pdf(key):
         as_attachment=True,
         download_name=f"topology_{key}.pdf",
     )
+
+
+@app.route('/export/topology/<key>')
+def export_topology(key):
+    """Download complete topology save file"""
+    data = _load_export_data(key)
+    if data is None:
+        return "Export data not found. Run a discovery first.", 404
+    save_bytes = exporter.generate_topology_save(data).encode('utf-8')
+    return send_file(
+        io.BytesIO(save_bytes),
+        mimetype='application/json',
+        as_attachment=True,
+        download_name=f"topology_{key}_save.json",
+    )
+
+
+@app.route('/load', methods=['POST'])
+def load_topology():
+    """Load a previously saved topology file"""
+    uploaded = request.files.get('topology_file')
+    if not uploaded:
+        return render_template('index.html', device_types=DEVICE_TYPES,
+                               version=VERSION,
+                               error="No file selected")
+    try:
+        content = uploaded.read().decode('utf-8')
+        data = exporter.load_topology_save(content)
+    except (ValueError, json.JSONDecodeError) as e:
+        return render_template('index.html', device_types=DEVICE_TYPES,
+                               version=VERSION,
+                               error=f"Invalid topology file: {e}")
+
+    # Store for export buttons to work
+    seed_ip = data.get('seed_ip', 'loaded')
+    export_key = f"loaded_{seed_ip.replace('.', '_')}"
+    topo_path = os.path.join('/tmp', f"topology_{export_key}.json")
+    with open(topo_path, 'w') as f:
+        f.write(json.dumps(data, indent=2))
+
+    # Build topology_dict for the visualizer from saved data
+    topology_dict = {}
+    for device in data.get('devices', []):
+        hostname = device.get('hostname', 'Unknown')
+        topology_dict[hostname] = {
+            'device_type': device.get('device_category') or 'unknown',
+            'has_routing': device.get('has_routing', False),
+            'neighbors': [],
+            'arp_entries': device.get('arp_entries', []),
+            'arp_count': len(device.get('arp_entries', [])),
+        }
+
+    # Build neighbor lists from links
+    for link in data.get('links', []):
+        src = link.get('local_device')
+        if src in topology_dict:
+            protocols = link.get('protocols', '')
+            proto_list = protocols.split('+') if protocols else []
+            topology_dict[src]['neighbors'].append({
+                'neighbor_device': link.get('remote_device'),
+                'local_interface': link.get('local_interface'),
+                'remote_interface': link.get('remote_interface'),
+                'protocols': proto_list,
+            })
+
+    # All filters on for loaded topologies
+    all_filters = {
+        'include_routers': True, 'include_switches': True,
+        'include_phones': True, 'include_servers': True,
+        'include_aps': True, 'include_other': True,
+        'include_l3': True, 'include_arp': True,
+    }
+
+    # Generate visualization
+    viz_file = None
+    try:
+        # Find seed device hostname
+        seed_hostname = None
+        for device in data.get('devices', []):
+            if device.get('mgmt_ip') == seed_ip:
+                seed_hostname = device.get('hostname')
+                break
+
+        visualizer = NetworkVisualizer(
+            topology_dict, seed_device=seed_hostname,
+            initial_filters=all_filters)
+        viz_filename = f"topology_{export_key}.html"
+        viz_path = os.path.join('/tmp', viz_filename)
+        visualizer.generate_html(viz_path)
+        viz_file = viz_filename
+    except Exception as e:
+        logger.warning(f"Failed to generate visualization from load: {e}")
+
+    # Reconstruct Topology object for text tree rendering
+    topology_obj = Topology()
+    for device in data.get('devices', []):
+        topology_obj.add_device(
+            hostname=device.get('hostname', 'Unknown'),
+            mgmt_ip=device.get('mgmt_ip'),
+            device_type=device.get('device_type'),
+            device_category=device.get('device_category'),
+            platform=device.get('platform'),
+        )
+    for link in data.get('links', []):
+        protocols = link.get('protocols', '')
+        proto_list = protocols.split('+') if protocols else []
+        topology_obj.add_link(Link(
+            local_device=link.get('local_device', ''),
+            local_intf=link.get('local_interface', '?'),
+            remote_device=link.get('remote_device', ''),
+            remote_intf=link.get('remote_interface', '?'),
+            remote_ip=link.get('remote_ip'),
+            protocols=proto_list,
+        ))
+    tree_output = render_topology_tree(topology_obj, root=seed_hostname)
+
+    summary_data = data.get('summary', {})
+    summary = {
+        'devices': summary_data.get('device_count', 0),
+        'links': summary_data.get('link_count', 0),
+        'visited': [],
+        'failed': {},
+        'failed_count': data.get('params', {}).get('failed_count', 0),
+    }
+
+    # Build topology JSON for client-side tree rendering and filtering
+    topology_json_data = {
+        'devices': [],
+        'links': [],
+        'seed_hostname': seed_hostname,
+    }
+    for device in data.get('devices', []):
+        topology_json_data['devices'].append({
+            'hostname': device.get('hostname', 'Unknown'),
+            'mgmt_ip': device.get('mgmt_ip'),
+            'device_category': device.get('device_category') or 'unknown',
+        })
+    for link in data.get('links', []):
+        protocols_str = link.get('protocols', '')
+        proto_list = protocols_str.split('+') if protocols_str else []
+        proto_set = {p.upper() for p in proto_list}
+        l3_protos = {'OSPF', 'EIGRP', 'BGP', 'IS-IS'}
+        link_type = 'l3' if (proto_set and proto_set <= l3_protos) else 'l2'
+        topology_json_data['links'].append({
+            'local_device': link.get('local_device'),
+            'local_intf': link.get('local_interface', '?'),
+            'remote_device': link.get('remote_device'),
+            'remote_intf': link.get('remote_interface', '?'),
+            'remote_ip': link.get('remote_ip'),
+            'protocols': proto_list,
+            'link_type': link_type,
+        })
+
+    return render_template('index.html',
+                           device_types=DEVICE_TYPES,
+                           version=VERSION,
+                           topology=tree_output,
+                           topology_json=json.dumps(topology_json_data),
+                           filters_json=json.dumps(all_filters),
+                           summary=summary,
+                           visualization=viz_file,
+                           export_key=export_key,
+                           loaded=True,
+                           success=True)
 
 
 if __name__ == '__main__':
